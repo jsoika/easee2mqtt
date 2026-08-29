@@ -1,0 +1,69 @@
+services:
+  easee2mqtt:
+    image: jsoika/easee2mqtt:latest
+    # or build it yourself instead of pulling:
+    # build: .
+    restart: unless-stopped
+    ports:
+      # /healthz, only needed if you want to scrape it from outside
+      - "8080:8080"
+    # Credentials come from a file, not from inline values: an environment
+    # variable written here ends up in `docker inspect`, in your shell history
+    # and in whatever you commit this file to. These are Easee ACCOUNT
+    # credentials with full access to every charger on the account — Easee has no
+    # device scoped token for home owners.
+    #
+    # Create easee.env next to this file (and add it to .gitignore):
+    #   EASEE_USERNAME=you@example.com
+    #   EASEE_PASSWORD=your-easee-password
+    env_file:
+      - easee.env
+    environment:
+      MQTT_BROKER: tcp://mosquitto:1883
+      # Required, no default: rated current of YOUR installation in A — the
+      # fuse of the supply line, not what the wallbox could do. 16 A matches a
+      # typical 11 kW installation; adjust it to your own.
+      EASEE_MAX_CURRENT: "16"
+      # Which chargers to serve. Leave it out to serve every charger of the
+      # account, which is what a single wallbox setup wants.
+      # EASEE_CHARGERS: "EH000000"
+      # Lowest current a setpoint is clamped to.
+      # EASEE_MIN_CURRENT: "6"
+      # Write sparsity. The cloud allows 500 requests per 300 s; a solar
+      # controller adjusting every second would spend that on values no vehicle
+      # can tell apart. Shortest gap between two writes, and smallest change
+      # worth writing at all:
+      # EASEE_WRITE_INTERVAL: 5s
+      # EASEE_CURRENT_STEP: "0.5"
+      # The two freshness signals. The stream timeout is the fast one; the
+      # charger's own pulse is slow by nature, 17 min is the value easee_hass
+      # uses and a shorter one produces false alarms.
+      # EASEE_STALE_AFTER: 20m
+      # EASEE_OFFLINE_DELAY: 17m
+      # Dead man's switch: every setpoint is sent with this expiry, so a killed
+      # bridge cannot leave a current limit stuck in the charger forever. The
+      # bridge renews it every half TTL while it runs. 0 means no expiry — the
+      # bridge warns at start if you choose that.
+      # EASEE_CURRENT_TTL: 30m
+      # Easee firmware delays a session started at 6 A by about five minutes, so
+      # a start is written at 7 A and regulated down afterwards. Set false if
+      # your firmware no longer needs it.
+      # EASEE_START_CURRENT_WORKAROUND: "true"
+      # MQTT_USERNAME: evcc
+      # MQTT_PASSWORD: secret
+      # MQTT_TOPIC_PREFIX: easee2mqtt
+      # MQTT_REPUBLISH_INTERVAL: 15s
+      # LOG_LEVEL: debug
+    depends_on:
+      - mosquitto
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+# Minimal mosquitto.conf for a local test setup:
+#   listener 1883
+#   allow_anonymous true

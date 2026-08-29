@@ -1,0 +1,9 @@
+/easee2mqtt
+/dist/
+.claude/
+
+# Easee account credentials for docker-compose.example.yml. These are account
+# wide credentials with full access to every charger, so they must never reach
+# the repository.
+easee.env
+*.env

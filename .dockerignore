@@ -1,0 +1,9 @@
+.git
+.github
+.claude
+docs
+easee.env
+*.env
+*.md
+docker-compose.example.yml
+Dockerfile
